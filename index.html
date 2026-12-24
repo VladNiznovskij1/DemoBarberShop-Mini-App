@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F3F5">
-<title>BarberDemo</title>
-<script async src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<meta name="application-name" content="Barber Studio"><meta name="referrer" content="no-referrer"><title>Barber Studio</title>
+<script defer src="https://telegram.org/js/telegram-web-app.js?65"></script>
 <style>
 :root { color-scheme:light; --bg:#fff; --card:#eff0f2; --soft:#e6e8eb; --blue:#2997fa; --ink:#171719; --bottom:env(safe-area-inset-bottom,0px); --top:env(safe-area-inset-top,0px) }
 
@@ -357,7 +357,20 @@ h2 { font-size:22px; letter-spacing:-.55px; font-weight:700 }
 .wait-btn { min-height:36px; padding-inline:1px }
 @media(max-width:389px) { .wait-btn svg { display:none } }
 @media(max-width:374px) { .slot>button:first-child small { font-size:10px } }
-</style>
+
+.heading .bell { left:0; right:auto; width:42px; height:42px }
+.bell-count { position:absolute; top:0; right:-2px; min-width:20px; height:20px;
+  border:2px solid white; padding:0 4px; border-radius:14px; font-size:11px;
+  line-height:16px; font-weight:700; color:white; background:var(--blue) }
+.notice { padding:17px 16px; overflow-wrap:anywhere }
+.notice p { font-size:16px; line-height:1.42; margin-top:6px }
+.notice strong { display:flex; align-items:center; gap:8px; font-size:17px }
+.notice.unread strong::before { content:""; width:8px; height:8px; background:var(--blue); border-radius:50% }
+.notice .btn { min-height:46px; border-radius:15px; margin-top:14px; font-size:17px; padding:11px }
+.notice .btn:not(.primary) { background:white }
+.notice .btn+.btn { margin-top:8px }
+.booking {overflow-wrap:anywhere} #adminDay{min-width:0;flex:1} @media(max-width:374px){#app[data-page=home] h1,#app[data-page=language] h1{font-size:25px}}
+a.btn{text-decoration:none} </style>
 </head>
 <body>
 <main id="app" aria-live="polite"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></main>
@@ -365,13 +378,11 @@ h2 { font-size:22px; letter-spacing:-.55px; font-weight:700 }
 <script>
 'use strict';
 
-/* Single-file demo. No bot token belongs in this document.
-   State is a transactional, browser-local mock repository (IndexedDB).
-   localStorage keeps the language preference.
-   Cross-device guarantees require backend transactions; see README.md. */
 const i18n = {
   ru: {
-    locale: 'ru-RU',
+    locale: 'ru-RU', openTelegram:'Открыть в Telegram',
+    telegramOnly: 'Чтобы записаться и управлять визитами, откройте мини-приложение в Telegram.',
+    "admin":"Все записи","allDays":"Все даты","auth":"Откройте приложение заново через своего бота в Telegram.","storage":"Не удалось связаться с сервером. Проверьте соединение и список записей.",
     currency: 'RUB',
     rate: 100,
     symbol: '₽',
@@ -379,13 +390,20 @@ const i18n = {
 
 
 
-    matches: 'Из вашего листа ожидания',
+
     withBarber: ['Алексею', 'Марку', 'Льву'],
     back: 'Назад',
     language: 'Язык',
 
     book: 'Записаться',
     mine: 'Мои записи',
+    inbox: 'Уведомления',
+    emptyInbox: 'Пока нет уведомлений',
+    unread: 'Непрочитанных',
+    assigned: 'Вы записаны',
+    invite: 'Место освободилось. Ждём вас {date} в {time}.',
+    noticeCancelled: 'Запись на {date} в {time} отменена.',
+    pastNotice: 'Время записи прошло.',
     services: 'Услуги и цены',
     barbers: 'Барберы',
     settings: 'Настройки',
@@ -442,18 +460,18 @@ const i18n = {
     expired: 'Время недоступно. Выберите другой слот.',
     own: 'Нельзя ждать отмены собственной записи.',
     duplicateWait: 'Вы уже ожидаете этот слот.',
-    storage: 'Не удалось открыть хранилище. Разрешите хранение данных и повторите.',
+
     retry: 'Повторить',
     noTimes: 'Нет доступного времени на эту дату',
     rules: 'Условия записи',
-    rulesText: 'Запись на 60 дней вперёд. До начала — не менее 30 минут. Время местное, по часам устройства. Отмена освобождает слот для первого подходящего участника очереди.',
-    demo: 'Демо',
-    simulate: 'Симулировать отмену чужой записи',
-    demoHint: 'Выберите запись, которую нужно отменить. Чтобы показать очередь, сначала запишитесь в ожидание этого времени.',
-    noForeign: 'Нет будущих чужих записей',
-    simulated: 'Чужая запись отменена',
+    rulesText: 'Запись на 60 дней вперёд. До начала — не менее 30 минут. Время указано по Киеву. Отмена освобождает слот для первого подходящего участника очереди.',
+
+
+
+
+
     notification: 'Запись отменена. Вы записаны на «{service}» к {barber} — {date}, {time}.',
-    bot: 'BarberDemo · бот',
+
     weekday: 'Дни работы',
     count: '{n} услуг',
     select: 'Выбрать',
@@ -464,7 +482,9 @@ const i18n = {
     people: [['Алексей', 'Классические стрижки и фейд'], ['Марк', 'Борода и бритьё'], ['Лев', 'Современные и детские стрижки']]
   },
   uk: {
-    locale: 'uk-UA',
+    locale: 'uk-UA', openTelegram:'Відкрити в Telegram',
+    telegramOnly: 'Щоб записатися та керувати візитами, відкрийте мініпрограму в Telegram.',
+    "admin":"Усі записи","allDays":"Усі дати","auth":"Відкрийте застосунок повторно через свого бота в Telegram.","storage":"Перевірте з’єднання та список записів.",
     currency: 'UAH',
     rate: 40,
     symbol: '₴',
@@ -472,13 +492,20 @@ const i18n = {
 
 
 
-    matches: 'З вашого списку очікування',
+
     withBarber: ['Олексія', 'Марка', 'Лева'],
     back: 'Назад',
     language: 'Мова',
 
     book: 'Записатися',
     mine: 'Мої записи',
+    inbox: 'Сповіщення',
+    emptyInbox: 'Поки немає сповіщень',
+    unread: 'Непрочитаних',
+    assigned: 'Вас записано',
+    invite: 'Місце звільнилося. Чекаємо на вас {date} о {time}.',
+    noticeCancelled: 'Запис на {date} о {time} скасовано.',
+    pastNotice: 'Час запису минув.',
     services: 'Послуги та ціни',
     barbers: 'Барбери',
     settings: 'Налаштування',
@@ -535,18 +562,18 @@ const i18n = {
     expired: 'Час недоступний. Оберіть інший.',
     own: 'Не можна чекати скасування власного запису.',
     duplicateWait: 'Ви вже очікуєте на цей час.',
-    storage: 'Не вдалося відкрити сховище. Дозвольте зберігання даних і повторіть.',
+
     retry: 'Повторити',
     noTimes: 'Немає доступного часу на цю дату',
     rules: 'Умови запису',
-    rulesText: 'Запис на 60 днів уперед. До початку — щонайменше 30 хвилин. Час місцевий, за годинником пристрою. Скасування звільняє час для першого відповідного учасника черги.',
-    demo: 'Демо',
-    simulate: 'Симулювати скасування чужого запису',
-    demoHint: 'Оберіть запис для скасування. Щоб показати чергу, спочатку додайтеся до очікування цього часу.',
-    noForeign: 'Немає майбутніх чужих записів',
-    simulated: 'Чужий запис скасовано',
+    rulesText: 'Запис на 60 днів уперед. До початку — щонайменше 30 хвилин. Час указано за Києвом. Скасування звільняє час для першого відповідного учасника черги.',
+
+
+
+
+
     notification: 'Запис скасовано. Вас записано на «{service}» до {barber} — {date}, {time}.',
-    bot: 'BarberDemo · бот',
+
     weekday: 'Робочі дні',
     count: '{n} послуг',
     select: 'Обрати',
@@ -557,7 +584,9 @@ const i18n = {
     people: [['Олексій', 'Класичні стрижки та фейд'], ['Марк', 'Борода та гоління'], ['Лев', 'Сучасні та дитячі стрижки']]
   },
   en: {
-    locale: 'en-US',
+    locale: 'en-US', openTelegram:'Open Telegram',
+    telegramOnly: 'Open the Mini App in Telegram to book and manage appointments.',
+    "admin":"All bookings","allDays":"All dates","auth":"Reopen this app via your Telegram bot.","storage":"Check your connection and appointment list.",
     currency: 'USD',
     rate: 1,
     symbol: '$',
@@ -565,13 +594,20 @@ const i18n = {
 
 
 
-    matches: 'From your waitlist',
+
     withBarber: ['Alex', 'Mark', 'Leo'],
     back: 'Back',
     language: 'Language',
 
     book: 'Book an appointment',
     mine: 'My appointments',
+    inbox: 'Notifications',
+    emptyInbox: 'No notifications yet',
+    unread: 'Unread',
+    assigned: 'You’re booked',
+    invite: 'A spot opened up. See you on {date} at {time}.',
+    noticeCancelled: 'Your appointment on {date} at {time} was cancelled.',
+    pastNotice: 'This appointment has passed.',
     services: 'Services & prices',
     barbers: 'Barbers',
     settings: 'Settings',
@@ -628,18 +664,18 @@ const i18n = {
     expired: 'This time is unavailable. Choose another slot.',
     own: 'You cannot wait for your own cancellation.',
     duplicateWait: 'You’re already waiting for this slot.',
-    storage: 'Storage could not be opened. Allow data storage and retry.',
+
     retry: 'Retry',
     noTimes: 'No available times on this date',
     rules: 'Booking policy',
-    rulesText: 'Book up to 60 days ahead, at least 30 minutes before the start. Times follow your device’s local clock. A cancellation offers the slot to the first eligible person in the queue.',
-    demo: 'Demo',
-    simulate: 'Simulate someone else’s cancellation',
-    demoHint: 'Choose an appointment to cancel. To demonstrate the queue, join the waitlist for that time first.',
-    noForeign: 'No upcoming demo appointments',
-    simulated: 'Demo appointment cancelled',
+    rulesText: 'Book up to 60 days ahead, at least 30 minutes before the start. Times are shown in Kyiv time. A cancellation offers the slot to the first eligible person in the queue.',
+
+
+
+
+
     notification: 'An appointment was cancelled. You’re booked for {service} with {barber} — {date}, {time}.',
-    bot: 'BarberDemo · bot',
+
     weekday: 'Working days',
     count: '{n} services',
     select: 'Select',
@@ -700,7 +736,7 @@ const BARBERS = [{
   off: [4, 5]
 }];
 const KEY = 'barberdemo.v1',
-  DB = 'barberdemo-mock-v1',
+
   M = 60000;
 const safeGet = k => {
   try {
@@ -716,16 +752,7 @@ const safeSet = (k, v) => {
 };
 let lang = safeGet(KEY + '.lang');
 if (!Object.hasOwn(i18n, lang)) lang = null;
-// A single local identity per browser or Telegram account. Never trust this ID on a server.
-const account = new URLSearchParams((location.hash || '').slice(1)).get('tgWebAppData');
-function localIdentity() {
-  try {
-    const id = JSON.parse(new URLSearchParams(account).get('user'))?.id;
-    if (Number.isSafeInteger(id)) return 'tg-' + id;
-  } catch {}
-  return safeGet(KEY + '.client') || 'local-client';
-}
-const userId = localIdentity();
+let userId=null;
 let initialLanguage = lang || 'ru';
 const uniqueId = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const L = () => i18n[lang || 'ru'];
@@ -747,6 +774,19 @@ const money = (id, l = lang || 'ru') => {
     maximumFractionDigits: 0
   }).formatToParts(SERVICES[id].usd * config.rate).map(part => part.type === 'currency' ? config.symbol : part.value).join('');
 };
+// Render salon wall time in the local calendar; transmit real instants only.
+const kyivTime = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function salonTime(ms){
+ const p=Object.fromEntries(kyivTime.formatToParts(ms).map(x=>[x.type,x.value]));
+ return +new Date(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second,ms%1000);
+}
+function instant(wall){
+ let x=wall;
+ for(let i=0;i<3;i++)x+=wall-salonTime(x);
+ return x;
+}
+let syncAt=0,serverTime=0;
+const salonNow=()=>salonTime(serverTime?serverTime+Math.floor(performance.now()-syncAt):Date.now());
 const dayKey = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const localDay = key => {
   const [y, m, d] = key.split('-').map(Number);
@@ -770,7 +810,7 @@ const dateText = (key, l = lang || 'ru') => new Intl.DateTimeFormat(i18n[l].loca
 }).format(localDay(key));
 const weekday = (n, l = lang || 'ru') => new Intl.DateTimeFormat(i18n[l].locale, {
   weekday: 'short'
-}).format(addDays(new Date(), n - new Date().getDay()));
+}).format(addDays(new Date(salonNow()), n - new Date(salonNow()).getDay()));
 const blank = () => ({
   version: 1,
   seq: 0,
@@ -823,115 +863,7 @@ function availability(bookings, serviceId, barberId, date, start, user, now) {
 function validateContact(c) {
   return typeof c.name === 'string' && c.name.trim().length >= 2 && c.name.trim().length <= 60 && typeof c.phone === 'string' && /^[+\d\s().-]+$/.test(c.phone) && c.phone.replace(/\D/g, '').length >= 8 && c.phone.replace(/\D/g, '').length <= 15;
 }
-function insertBooking(state, request, now) {
-  // Idempotency is checked inside the transaction, as is the final overlap check.
-  const old = state.bookings.find(b => b.requestId === request.requestId);
-  if (old) {
-    if (old.userId !== request.userId) throw Error('conflict');
-    return old;
-  }
-  if (!validateContact(request)) throw Error('contactError');
-  const status = slotStatus(state.bookings, request, now);
-  if (status !== 'free') throw Error(status);
-  const row = {
-    ...normalize(request),
-    id: 'b' + ++state.seq,
-    status: 'active'
-  };
-  state.bookings.push(row);
-  return row;
-}
-function insertWait(state, request, now) {
-  if (state.waits.some(w => w.userId === request.userId && w.barberId === request.barberId && w.start === request.start && w.status === 'waiting')) throw Error('duplicateWait');
-  if (!validateContact(request)) throw Error('contactError');
-  const status = slotStatus(state.bookings, request, now);
-  if (status === 'clientConflict') throw Error('clientConflict');
-  if (status !== 'conflict') throw Error(status === 'free' ? 'queueReason' : status);
-  const id = ++state.seq,
-    row = {
-      ...normalize(request),
-      id: 'w' + id,
-      order: id,
-      status: 'waiting'
-    };
-  state.waits.push(row);
-  return row;
-}
-function promoteQueue(state, now) {
-  // Global FIFO also resolves competing queues and differing service lengths.
-  // Ineligible entries remain waiting (or expire); they never receive a notification.
-  const promoted = [];
-  for (const w of state.waits.filter(w => w.status === 'waiting').sort((a, b) => a.order - b.order)) {
-    if (w.start < now + 30 * M) {
-      w.status = 'expired';
-      continue;
-    }
-    if (slotStatus(state.bookings, w, now) !== 'free') continue;
-    const b = insertBooking(state, {
-      ...w,
-      requestId: 'wait-' + w.id
-    }, now);
-    w.status = 'assigned';
-    const l = i18n[w.lang] ? w.lang : 'ru';
-    const text = t('notification', {
-      service: serviceName(b.serviceId, l),
-      barber: i18n[l].withBarber[BARBERS.findIndex(p => p.id === b.barberId)],
-      date: dateText(dayKey(new Date(b.start)), l),
-      time: new Intl.DateTimeFormat(i18n[l].locale, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23'
-      }).format(new Date(b.start))
-    }, l);
-    const n = {
-      id: 'n' + ++state.seq,
-      userId: w.userId,
-      bookingId: b.id,
-      text,
-      lang: l,
-      delivered: false
-    };
-    state.outbox.push(n);
-    promoted.push(b);
-  }
-  return promoted;
-}
-function cancelBooking(state, id, actor, now, simulation = false) {
-  const b = state.bookings.find(b => b.id === id && b.status === 'active');
-  if (!b || b.start <= now || !simulation && b.userId !== actor || simulation && !b.foreign) throw Error('expired');
-  b.status = 'cancelled';
-  return promoteQueue(state, now);
-}
-function seed(state, now) {
-  // Rolling real dates; a cancelled fixture is never recreated on reload.
-  for (let n = 0; n < 10; n++) {
-    const d = addDays(new Date(now), n),
-      key = dayKey(d);
-    if (state.seeded.includes(key)) continue;
-    state.seeded.push(key);
-    BARBERS.filter(b => !b.off.includes(d.getDay())).forEach((b, i) => {
-      for (const minute of [660 + i * 60, 900 + i * 30]) {
-        const c = {
-          serviceId: 0,
-          barberId: b.id,
-          start: at(key, minute),
-          userId: 'foreign-' + b.id + '-' + key + '-' + minute
-        };
-        if (slotStatus(state.bookings, c, now) === 'free') state.bookings.push({
-          ...normalize(c),
-          id: 'seed-' + key + '-' + b.id + '-' + minute,
-          status: 'active',
-          foreign: true,
-          lang: 'ru'
-        });
-      }
-    });
-  }
-  state.waits.forEach(w => {
-    if (w.status === 'waiting' && w.start < now + 30 * M) w.status = 'expired';
-  });
-}
-let db,
+let connected=false,
   state = blank(),
   busy = false,
   current = {
@@ -939,64 +871,49 @@ let db,
     step: 0
   },
   draft = {},
-  month = new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  month = new Date(new Date(salonNow()).getFullYear(), new Date(salonNow()).getMonth(), 1),
   modalSpec = null,
   focusBeforeSheet = null;
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
-async function openDB() {
-  db = await new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('data');
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-    r.onblocked = () => reject(Error('storage'));
-  });
-  db.onversionchange = () => {
-    db.close();
-    toast(t('storage'));
-  };
+let adminDay='', updated=-Infinity, pending=Promise.resolve();
+document.addEventListener('change', event=>{
+ if(event.target.id==='adminDay' && state.isAdmin) {adminDay=event.target.value;render()}
+});
+const endpoint='https://usjvjmdmglwsbnigtyrd.supabase.co/functions/v1/barber';
+function api(op,payload={}){
+ const run=async()=>{
+  const initData=window.Telegram?.WebApp?.initData;
+  if(!initData)throw Error('auth');
+  const response=await fetch(endpoint,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({initData,op,payload}),signal:AbortSignal.timeout?.(15000)});
+  const data=await response.json();
+  if(response.status===401) {
+    connected=false;
+    state=blank();
+    document.getElementById('modal').replaceChildren();
+    const app=document.getElementById('app');
+    app.inert=false;
+    app.innerHTML='<h1>Barber Studio</h1><p>'+esc(t('auth'))+'</p>';
+    throw Error('auth');
+  }
+  if(!response.ok)throw Error(data.error||'storage');
+  userId=data.userId;
+  serverTime=data.now||Date.now();
+  syncAt=performance.now();
+  const rows=data.rows.map(b=>({...b,start:salonTime(b.start),end:salonTime(b.end)}));
+  state={...blank(),isAdmin:data.isAdmin===true,bookings:rows.filter(v=>v.status!=='waiting'),
+    waits:rows.filter(v=>v.status==='waiting'),
+    outbox:rows.filter(v=>v.userId===userId&&v.promoted).sort((a,b)=>a.promoted.localeCompare(b.promoted))
+       .map(v=>({userId,id:v.id,bookingId:v.id,read:v.read,delivered:v.delivered}))};
+  updated=performance.now();
+ };
+ const task=pending.then(run);
+ pending=task.catch(()=>{});
+ return task;
 }
-function transact(change) {
-  return new Promise((resolve, reject) => {
-    if (!db) {
-      reject(Error('storage'));
-      return;
-    }
-    const tx = db.transaction('data', 'readwrite'),
-      store = tx.objectStore('data'),
-      req = store.get('state');
-    let result, next, error;
-    req.onsuccess = () => {
-      try {
-        next = req.result || blank();
-        seed(next, Date.now());
-        result = change(next, Date.now());
-        store.put(next, 'state');
-      } catch (e) {
-        error = e;
-        tx.abort();
-      }
-    };
-    tx.oncomplete = () => {
-      state = next;
-      channel?.postMessage('changed');
-      resolve(result);
-    };
-    tx.onabort = () => reject(error || tx.error || Error('storage'));
-    tx.onerror = () => {};
-  });
-}
-async function refresh() {
-  if (!db) return;
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('data', 'readonly'),
-      r = tx.objectStore('data').get('state');
-    r.onsuccess = () => {
-      state = r.result || blank();
-    };
-    tx.oncomplete = resolve;
-    tx.onerror = reject;
-  });
+const guest = () => !window.Telegram?.WebApp?.initData;
+const refresh=()=> guest() ? Promise.resolve() : api('list');
+function telegramRequired(){
+  sheet('Telegram', '<p class="note">'+esc(t('telegramOnly'))+'</p>'+'<a class="btn primary" rel="noopener noreferrer" href="https://t.me/dem0barbersh0p_bot">'+esc(t('openTelegram'))+'</a>',{type:'telegram'});
 }
 const paths = {
   back: 'M19 12H5m6-6-6 6 6 6',
@@ -1021,6 +938,7 @@ Object.assign(paths, {
 });
 paths.settings = 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7ZM10 2h4l.6 2.4 2 .9 2.2-1.2 2.8 2.8-1.2 2.2.9 2 1.2.4v1l-1.2.4-.9 2 1.2 2.2-2.8 2.8-2.2-1.2-2 .9L14 22h-4l-.6-2.4-2-.9-2.2 1.2-2.8-2.8 1.2-2.2-.9-2-1.2-.4v-1l1.2-.4.9-2-1.2-2.2 2.8-2.8 2.2 1.2 2-.9Z';
 const solid = {
+  folder:'M2 6a2 2 0 012-2h6l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2z',
   chev:'M8 3.8Q8 2 9.5 3.4L17 11Q18 12 17 13L9.5 20.6Q8 22 8 20.2Z',
   down:'M3 8Q2 8 3 9.4L11 17Q12 18 13 17L21 9.4Q22 8 21 8Z',
   back:'M2 12 10 4V10.5H22V13.5H10V20Z',
@@ -1066,7 +984,7 @@ function barberRows(booking) {
   }) + ' · ' + t('off') + ' ' + b.off.map(n => weekday(n)).join(', '), (booking ? 'barber:' : 'profile:') + b.id, 'user', '', booking && draft.barberId === b.id)).join('')}</div>`;
 }
 function calendar() {
-  const today = new Date(),
+  const today = new Date(salonNow()),
     lo = dayKey(today),
     hi = dayKey(addDays(today, 60)),
     start = (month.getDay() + 6) % 7,
@@ -1078,7 +996,7 @@ function calendar() {
     const d = new Date(month.getFullYear(), month.getMonth(), n),
       key = dayKey(d),
       pool = draft.barberId === 'any' ? BARBERS : BARBERS.filter(b => b.id === draft.barberId),
-      disabled = key < lo || key > hi || pool.every(b => b.off.includes(d.getDay())) || at(key, 1200 - SERVICES[draft.serviceId].minutes) < Date.now() + 30 * M;
+      disabled = key < lo || key > hi || pool.every(b => b.off.includes(d.getDay())) || at(key, 1200 - SERVICES[draft.serviceId].minutes) < salonNow() + 30 * M;
     days += `<button type="button" class="day ${key === lo ? 'today' : ''} ${key === draft.date ? 'chosen' : ''}" data-action="date:${key}" aria-label="${esc(dateText(key))}" aria-pressed="${key === draft.date}" ${disabled ? 'disabled' : ''}>${n}</button>`;
   }
   return `<div class="card calendar"><div class="month"><button class="icon-btn" data-action="month:-1" aria-label="${esc(new Intl.DateTimeFormat(L().locale, {
@@ -1092,7 +1010,7 @@ function calendar() {
 }
 function timeGrid() {
   let html = '';
-  const now = Date.now();
+  const now = salonNow();
   for (let minute = 600; minute < 1200; minute += 30) {
     const start = at(draft.date, minute),
       a = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, start, userId, now),
@@ -1105,8 +1023,37 @@ function timeGrid() {
 }
 function appointmentCard(b, waiting = false, past = false) {
   return `<div class="card booking"><strong>${esc(serviceName(b.serviceId))}</strong><p class="muted">${esc(barberName(b.barberId))}<br>${esc(dateText(dayKey(new Date(b.start))))}, ${clock(b.start)}<br><b>${money(b.serviceId)}</b></p>${waiting ? `<small>${t('position', {
-    n: state.waits.filter(w => w.status === 'waiting' && w.barberId === b.barberId && w.start === b.start && w.order <= b.order).length
+    n: b.position ?? state.waits.filter(w => w.status === 'waiting' && w.barberId === b.barberId && w.start === b.start && w.order <= b.order).length
   })}</small>` : ''}${!past ? btn(t(waiting ? 'leave' : 'cancel'), (waiting ? 'leave:' : 'cancel:') + b.id) : ''}</div>`;
+}
+// Toast delivery and the client's read receipt are independent.
+function inboxEntries() {
+  const own = new Map(state.bookings.filter(b => b.userId === userId).map(b => [b.id, b]));
+  return state.outbox.filter(n => n.userId === userId && own.has(n.bookingId))
+    .map(note => ({note, booking: own.get(note.bookingId)})).reverse();
+}
+function bellButton() {
+  const count = inboxEntries().filter(({note, booking}) => !note.read && booking.status === 'active').length;
+  const label = t('inbox') + (count ? ', ' + t('unread') + ' ' + count : '');
+  return `<button type="button" class="icon-btn bell" data-action="page:inbox" aria-label="${esc(label)}">
+    ${icon('bell')}${count ? `<span class="bell-count" aria-hidden="true">${count > 9 ? '9+' : count}</span>` : ''}
+  </button>`;
+}
+function notificationCard({note, booking: b}) {
+  const date = new Intl.DateTimeFormat(L().locale, {day:'2-digit', month:'2-digit', year:'numeric'}).format(b.start);
+  const time = clock(b.start);
+  if (b.status === 'cancelled') {
+    return `<article class="card notice muted">${esc(t('noticeCancelled', {date,time}))}</article>`;
+  }
+  const upcoming = b.start > salonNow();
+  const body = upcoming ? t('invite', {date,time}) : date + ' · ' + time;
+  return `<article class="card notice${note.read ? '' : ' unread'}">
+    <strong>${esc(t(upcoming ? 'assigned' : 'pastNotice'))}</strong>
+    <p>${esc(body)}</p>
+    <small>${esc(serviceName(b.serviceId))} · ${esc(barberName(b.barberId))}</small>
+    ${note.read ? '' : btn('OK', 'ack:' + note.id, true)}
+    ${upcoming ? btn(t('cancel'), 'cancelNotice:' + note.id) : ''}
+  </article>`;
 }
 function render(changingPage = false) {
   const app = document.getElementById('app');
@@ -1115,19 +1062,30 @@ function render(changingPage = false) {
     bottom = '',
     title = '';
   if (current.page === 'booking') {
-    if (draft.date && (draft.date < dayKey(new Date()) || at(draft.date, 1200 - SERVICES[draft.serviceId].minutes) < Date.now() + 30 * M) && current.step <= 2) draft.date = null;
-    if (current.step === 3 && draft.start && !availability(state.bookings, draft.serviceId, draft.barberId, draft.date, draft.start, userId, Date.now()).free) draft.start = null;
+    if (draft.date && (draft.date < dayKey(new Date(salonNow())) || at(draft.date, 1200 - SERVICES[draft.serviceId].minutes) < salonNow() + 30 * M) && current.step <= 2) draft.date = null;
+    if (current.step === 3 && draft.start && !availability(state.bookings, draft.serviceId, draft.barberId, draft.date, draft.start, userId, salonNow()).free) draft.start = null;
   }
   const previous = document.activeElement?.dataset?.action;
   if (current.page === 'language') {
-    title = 'BarberDemo';
+    title = 'Barber Studio';
     content = hero() + languageRows(true);
     bottom = dock(btn(t('next'), 'continue', true, false, 'forward'));
   }
   if (current.page === 'home') {
-    title = 'BarberDemo';
+    title = 'Barber Studio';
     content = hero() + `<div class="card">${row(t('services'), '', 'page:services', 'list')}${row(t('barbers'), '', 'page:barbers', 'users')}</div>`;
+    if(state.isAdmin) content+=`<div class="card">${row(t('admin'),'','page:admin','folder')}</div>`;
     bottom = dock(btn(t('book'), 'start', true, false, 'calendar') + btn(t('mine'), 'page:mine'));
+  }
+  if (current.page==='admin' && state.isAdmin) {
+    title=t('admin');
+    const rows=state.bookings.filter(b=>['active','cancelled'].includes(b.status) && (!adminDay || dayKey(new Date(b.start))===adminDay)).sort((a,b)=>a.start-b.start);
+    content=`<div class="section-head"><input type="date" id="adminDay" aria-label="${t('date')}" value="${esc(adminDay)}"><button class="pill" data-action="allDays">${t('allDays')}</button></div>`+
+      (rows.map(b=>`<article class="card booking"><strong>${clock(b.start)}–${clock(b.end)} · ${esc(b.name)}</strong>
+      <small>${esc(dateText(dayKey(new Date(b.start))))}</small>
+      <p>${esc(serviceName(b.serviceId))} · ${esc(barberName(b.barberId))} · ${money(b.serviceId)}</p>
+      <p>${esc(b.phone)}${b.username?' · @'+esc(b.username):''}</p>
+      ${b.status==='cancelled'?'<small>'+t('cancelled')+'</small>':b.start>salonNow()?btn(t('cancel'),'cancel:'+b.id):''}</article>`).join('')||`<div class="card empty">${t('empty')}</div>`);
   }
   if (current.page === 'services') {
     title = t('services');
@@ -1138,12 +1096,17 @@ function render(changingPage = false) {
     title = t('barbers');
     content = barberRows(false);
   }
+  if (current.page === 'inbox') {
+    title = t('inbox');
+    content = inboxEntries().map(notificationCard).join('') ||
+      `<div class="card empty">${t('emptyInbox')}</div>`;
+  }
   if (current.page === 'mine') {
     title = t('mine');
     const own = state.bookings.filter(b => b.userId === userId && b.status === 'active').sort((a, b) => a.start - b.start),
-      active = own.filter(b => b.start > Date.now()),
-      past = own.filter(b => b.start <= Date.now()),
-      waits = state.waits.filter(w => w.userId === userId && w.status === 'waiting' && w.start >= Date.now() + 30 * M);
+      active = own.filter(b => b.start > salonNow()),
+      past = own.filter(b => b.start <= salonNow()),
+      waits = state.waits.filter(w => w.userId === userId && w.status === 'waiting' && w.start >= salonNow() + 30 * M);
     content = (active.map(b => appointmentCard(b)).join('') || `<div class="card empty">${t('empty')}</div>`) + `<div class="section-head"><h2>${t('waiting')}</h2></div>` + (waits.map(w => appointmentCard(w, true)).join('') || `<div class="card empty">${t('emptyWait')}</div>`) + (past.length ? `<details><summary>${t('past')}${icon('down')}</summary>${past.map(b => appointmentCard(b, false, true)).join('')}</details>` : '');
     bottom = dock(btn(t('book'), 'start', true, false, 'calendar'));
   }
@@ -1172,14 +1135,14 @@ function render(changingPage = false) {
  <section class="screen">
    <div class="heading"><h1 tabindex="-1">${esc(title)}</h1>
 
-     ${current.page === 'home' ? `<button class="icon-btn" data-action="settings" aria-label="${t('settings')}">${icon('settings')}</button>` : ''}
+     ${current.page === 'home' ? bellButton() + `<button class="icon-btn" data-action="settings" aria-label="${t('settings')}">${icon('settings')}</button>` : ''}
    </div>
    ${content}
  </section>${bottom}`;
   if (!changingPage && previous) [...app.querySelectorAll('button')].find(el => el.dataset.action === previous)?.focus({
     preventScroll: true
   });
-  document.title = title === 'BarberDemo' ? title : title + ' · BarberDemo';
+  document.title = title === 'Barber Studio' ? title : title + ' · Barber Studio';
   syncBack();
 }
 // Fade the visible controls together. Keep the white canvas stationary.
@@ -1202,12 +1165,13 @@ async function go(page, step = 0) {
   transitioning = true;
   app.inert = true;
   try {
-    await Promise.all([refresh(), changed && fadePage(app, false)]);
+    if(!guest() && (page==='admin' || performance.now()-updated>3000))await refresh();
+    if(changed)await fadePage(app,false);
     current = { page, step };
     render(true);
     window.scrollTo(0, 0);
     if (changed) await fadePage(app, true);
-  } finally {
+  } catch(e) { toast(t(e.message==='auth'?'auth':'storage')); } finally {
     // Also restore the old page if refreshing storage failed.
     for (const node of app.children) node.getAnimations?.().forEach(a => {
       if (a.effect?.getTiming().fill === 'both') a.cancel();
@@ -1217,7 +1181,7 @@ async function go(page, step = 0) {
   }
   document.querySelector('h1')?.focus({preventScroll: true});
 }
-function start(serviceId, barberId) {
+async function start(serviceId, barberId) {
   draft = {
     serviceId: serviceId ?? null,
     barberId: barberId || null,
@@ -1226,8 +1190,8 @@ function start(serviceId, barberId) {
     phone: draft.phone || '',
     requestId: uniqueId()
   };
-  month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  return go('booking', serviceId != null ? 1 : 0);
+  month = new Date(new Date(salonNow()).getFullYear(), new Date(salonNow()).getMonth(), 1);
+  return await go('booking', serviceId != null ? 1 : 0);
 }
 async function back() {
   if (busy || transitioning) return;
@@ -1237,9 +1201,9 @@ async function back() {
   }
   if (current.page === 'booking' && current.step > 0) {
     if (current.step === 4) draft.barberId = draft.barberPreference || draft.barberId;
-    return go('booking', current.step === 2 && draft.preset ? 0 : current.step - 1);
+    return await go('booking', current.step === 2 && draft.preset ? 0 : current.step - 1);
   }
-  return go('home');
+  return await go('home');
 }
 function toast(text, heading = '', l = lang || 'ru') {
   const node = document.createElement('button');
@@ -1256,27 +1220,12 @@ function toast(text, heading = '', l = lang || 'ru') {
   document.getElementById('toasts').replaceChildren(node);
   setTimeout(() => node.remove(), heading ? 9000 : 2600);
 }
-// Demo delivery. In production the BACKEND outbox worker calls Telegram
-// POST https://api.telegram.org/bot<TOKEN>/sendMessage {chat_id,text}.
-// Keep TOKEN in a server environment variable. Never send it to this HTML.
-function sendBotNotification(userId, text, l = lang || 'ru') {
-  toast(text, t('bot', {}, l), l);
-}
-// An offline client may reopen after the assigned appointment was cancelled.
-function takeNotifications(s, recipient, now) {
-  const ready = [];
-  for (const note of s.outbox) {
-    if (note.userId !== recipient || note.delivered) continue;
-    const booking = s.bookings.find(b => b.id === note.bookingId && b.userId === recipient);
-    note.delivered = true;
-    if (booking?.status === 'active' && booking.start > now) ready.push(note);
-  }
-  return ready;
-}
 async function deliver() {
-  if (!state.outbox.some(n => n.userId === userId && !n.delivered)) return;
-  const notes = await transact((s, now) => takeNotifications(s, userId, now));
-  notes.forEach(n => sendBotNotification(n.userId, n.text, n.lang));
+  const notes=state.outbox.filter(n=>!n.delivered&&!n.read);
+  if (!notes.length) return;
+  const b=state.bookings.find(b=>b.id===notes.at(-1).bookingId);
+  if(b && b.status==='active' && b.start>salonNow()) toast(t('invite',{date:dateText(dayKey(new Date(b.start))),time:clock(b.start)}),t('assigned'));
+  await api('deliver',{ids:notes.map(n=>n.id)});
 }
 function sheet(title, body, spec) {
   focusBeforeSheet = document.activeElement;
@@ -1320,7 +1269,7 @@ function showProfile(id) {
   });
 }
 function waitSheet(start, barberId) {
-  const a = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, start, userId, Date.now());
+  const a = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, start, userId, salonNow());
   a.busy = a.busy.filter(o => !state.waits.some(w => w.userId === userId && w.status === 'waiting' && w.barberId === o.barberId && w.start === start));
   if (!barberId && a.busy.length > 1) {
     sheet(t('barber'), `<div class="card">${a.busy.map(b => row(barberName(b.barberId), '', 'waitbarber:' + start + ':' + b.barberId, 'user')).join('')}</div>`, {
@@ -1343,15 +1292,6 @@ function waitSheet(start, barberId) {
   sheet(t('waitAction'), `<p class="note">${t('waitHint')}</p><form id="wait-form" novalidate>${summary(request)}${contact()}<button type="submit" name="submitAction" class="btn primary">${icon('bell')}${t('join')}</button></form>`, {
     type: 'wait',
     request
-  });
-}
-async function simulateSheet() {
-  await refresh();
-  const upcoming = state.waits.filter(w => w.userId === userId && w.status === 'waiting' && w.start >= Date.now() + 30 * M);
-  const matches = b => upcoming.some(w => w.barberId === b.barberId && overlap(w, b));
-  const rows = state.bookings.filter(b => b.foreign && b.status === 'active' && b.start > Date.now()).sort((a, b) => Number(matches(b)) - Number(matches(a)) || a.start - b.start);
-  sheet(t('simulate'), `<p class="note">${t('demoHint')}</p><div class="card">${rows.map(b => row(barberName(b.barberId) + (matches(b) ? ' · ' + t('matches') : ''), dateText(dayKey(new Date(b.start))) + ', ' + clock(b.start) + '–' + clock(b.end), 'simulate:' + b.id, 'calendar')).join('') || `<div class="empty">${t('noForeign')}</div>`}</div>`, {
-    type: 'simulation'
   });
 }
 function readContact(form) {
@@ -1381,30 +1321,10 @@ async function submit(form, waiting) {
   try {
     // Small delay displays the requested loading state; validation uses a fresh clock afterwards.
     await new Promise(r => setTimeout(r, 320));
-    await transact((s, now) => {
-      if (waiting) {
-        if (!waitingRequest) throw Error('expired');
-        return insertWait(s, {
-          ...waitingRequest,
-          ...contact,
-          userId,
-          lang: lang || 'ru'
-        }, now);
-      }
-      const a = availability(s.bookings, draft.serviceId, draft.barberId, dayKey(new Date(draft.start)), draft.start, userId, now);
-      if (!a.free) {
-        const old = s.bookings.find(b => b.requestId === draft.requestId && b.userId === userId);
-        if (old) return old;
-        throw Error(a.options.some(o => o.status === 'clientConflict') ? 'clientConflict' : a.busy.length ? 'conflict' : 'expired');
-      }
-      return insertBooking(s, {
-        ...draft,
-        ...contact,
-        barberId: a.free.barberId,
-        userId,
-        lang: lang || 'ru'
-      }, now);
-    });
+    const choice=waiting?waitingRequest:draft;
+    if(!choice) throw Error('expired');
+    const {serviceId,barberId,start,requestId}=choice;
+    await api(waiting?'wait':'book',{...contact,serviceId,barberId,start:instant(start),requestId,lang});
     busy = false;
     if (waiting) closeSheet(true);
     toast(t(waiting ? 'queued' : 'created'));
@@ -1423,23 +1343,33 @@ async function action(value) {
   const [a, b, c] = value.split(':');
   try {
     if (a === 'back') return back();
-    if (a === 'page') return go(b);
+    if (guest() && (['start','startbarber'].includes(a) || (a==='page' && ['mine','inbox','admin'].includes(b)))) return telegramRequired();
+    if(a==='allDays'){adminDay='';return render()}
+    if (a === 'page') { if (b==='admin' && !state.isAdmin) return; return await go(b); }
+    if (a === 'ack' || a === 'cancelNotice') {
+      busy = true;
+      try {
+        await api(a==='ack'?'ack':'cancel',{id:b});
+      } finally {
+        busy = false;
+      }
+      render();
+      return;
+    }
     if (a === 'lang') {
       lang = initialLanguage = b;
       if (current.page === 'language') return render();
       safeSet(KEY + '.lang', b);
       closeSheet();
       render();
-      await transact(s => {
-        s.waits.filter(w => w.userId === userId && w.status === 'waiting').forEach(w => w.lang = b);
-      });
+      if(!guest()) await api('lang',{lang});
       return;
     }
     if (a === 'continue') {
       lang = initialLanguage;
       safeSet(KEY + '.lang', lang);
       await go('home');
-      if (new URLSearchParams(location.search).get('demo') === '1') simulateSheet();
+
       return;
     }
     if (a === 'settings') return showSettings();
@@ -1456,13 +1386,13 @@ async function action(value) {
       draft.serviceId = Number(b);
       draft.date = null;
       draft.start = null;
-      return go('booking', draft.preset ? 2 : 1);
+      return await go('booking', draft.preset ? 2 : 1);
     }
     if (a === 'barber') {
       draft.barberId = b;
       draft.date = null;
       draft.start = null;
-      return go('booking', 2);
+      return await go('booking', 2);
     }
     if (a === 'profile') return showProfile(b);
     if (a === 'month') {
@@ -1477,12 +1407,12 @@ async function action(value) {
       return render();
     }
     if (a === 'nextdate') {
-      if (draft.date) return go('booking', 3);
+      if (draft.date) return await go('booking', 3);
       return;
     }
     if (a === 'time') {
       await refresh();
-      const av = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, Number(b), userId, Date.now());
+      const av = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, Number(b), userId, salonNow());
       if (!av.free) {
         render();
         return toast(t('expired'));
@@ -1492,7 +1422,7 @@ async function action(value) {
     }
     if (a === 'nexttime') {
       await refresh();
-      const av = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, draft.start, userId, Date.now());
+      const av = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, draft.start, userId, salonNow());
       if (!av.free) {
         draft.start = null;
         render();
@@ -1500,7 +1430,7 @@ async function action(value) {
       }
       draft.barberPreference = draft.barberId;
       draft.barberId = av.free.barberId;
-      return go('booking', 4);
+      return await go('booking', 4);
     }
     if (a === 'wait' || a === 'waitbarber') {
       await refresh();
@@ -1510,31 +1440,28 @@ async function action(value) {
       type: 'rules'
     });
     if (a === 'cancel') {
-      const booking = state.bookings.find(v => v.id === b && v.userId === userId);
+      const booking = state.bookings.find(v => v.id === b && (state.isAdmin || v.userId === userId));
       if (!booking) return;
       return sheet(t('cancelQ'), summary(booking) + btn(t('cancel'), 'docancel:' + b, true) + btn(t('keep'), 'close'), {
         type: 'cancel'
       });
     }
-    if (a === 'docancel' || a === 'simulate') {
-      busy = true;
-      await transact((s, now) => cancelBooking(s, b, userId, now, a === 'simulate'));
+    if (a === 'docancel') {
+      busy=true;
+      await api('cancel',{id:b});
       busy = false;
       closeSheet(true);
       await go(current.page, current.step);
-      toast(t(a === 'simulate' ? 'simulated' : 'cancelled'));
+      toast(t('cancelled'));
       await deliver();
       return;
     }
     if (a === 'leave') {
-      await transact(s => {
-        const w = s.waits.find(w => w.id === b && w.userId === userId && w.status === 'waiting');
-        if (w) w.status = 'left';
-      });
+      await api('leave',{id:b});
       toast(t('left'));
-      return go('mine');
+      return await go('mine');
     }
-    if (a === 'retry') return init();
+    if (a === 'retry') return location.reload();
   } catch (e) {
     busy = false;
     toast(t(i18n[lang || 'ru'][e.message] ? e.message : 'storage'));
@@ -1559,7 +1486,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && modalSpec) closeSheet();
   if (e.key === 'Tab' && modalSpec) {
-    const items = [...document.querySelectorAll('.sheet button:not(:disabled),.sheet input,.sheet summary')];
+    const items = [...document.querySelectorAll('.sheet button:not(:disabled),.sheet a,.sheet input,.sheet summary')];
     const first = items[0],
       last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) {
@@ -1568,19 +1495,6 @@ document.addEventListener('keydown', e => {
     } else if (!e.shiftKey && document.activeElement === last) {
       e.preventDefault();
       first.focus();
-    }
-  }
-});
-// Hidden customer-demo action: five clicks on the home screen title, or ?demo=1.
-let titleClicks = 0,
-  titleTimer;
-document.addEventListener('click', e => {
-  if (['home', 'mine'].includes(current.page) && e.target.closest('h1')) {
-    clearTimeout(titleTimer);
-    titleTimer = setTimeout(() => titleClicks = 0, 1800);
-    if (++titleClicks === 5) {
-      titleClicks = 0;
-      simulateSheet();
     }
   }
 });
@@ -1621,9 +1535,9 @@ function setupTelegram() {
 document.querySelector('script[src]').addEventListener('load', setupTelegram);
 setupTelegram();
 async function tick() {
-  if (busy || transitioning || !db) return;
+  if (busy || transitioning || !connected) return;
   try {
-    await transact(() => {});
+    await refresh();
     refreshView();
     await deliver();
   } catch {
@@ -1637,7 +1551,7 @@ function refreshView() {
     // Keep the contact inputs intact while updating availability in an open sheet.
     const form = document.getElementById('wait-form');
     const request = modalSpec.request;
-    const status = slotStatus(state.bookings, request, Date.now());
+    const status = slotStatus(state.bookings, request, salonNow());
     const duplicate = state.waits.some(w => w.status === 'waiting' && w.userId === userId &&
       w.barberId === request.barberId && w.start === request.start);
     const reason = duplicate ? 'duplicateWait' : status === 'free' ? 'queueReason' :
@@ -1647,12 +1561,12 @@ function refreshView() {
     button.disabled = !!reason;
   }
   if (modalSpec) return;
-  if (current.page === 'mine' || current.page === 'booking' && [2, 3].includes(current.step)) render();
+  if (['admin','home', 'inbox', 'mine'].includes(current.page) || current.page === 'booking' && [2, 3].includes(current.step)) render();
   if (current.page === 'booking' && current.step === 4) {
     const status = slotStatus(state.bookings, {
       ...draft,
       userId
-    }, Date.now());
+    }, salonNow());
     const button = document.querySelector('button[form=booking-form]');
     if (button && status !== 'free') {
       button.disabled = true;
@@ -1663,21 +1577,16 @@ function refreshView() {
     }
   }
 }
-channel && (channel.onmessage = async () => {
-  await refresh();
-  refreshView();
-  await deliver();
-});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) tick();
 });
 window.addEventListener('pageshow', () => {
-  if (db) tick();
+  if (connected) tick();
 });
 window.addEventListener('pagehide', e => {
   if (e.persisted) return;
   clearInterval(interval);
-  channel?.close();
+
   if (inTelegram) {
     tg.BackButton.offClick(back);
     tg.offEvent('safeAreaChanged', safeArea);
@@ -1686,196 +1595,17 @@ window.addEventListener('pagehide', e => {
 });
 async function init() {
   try {
-    if (!db) await openDB();
-    await Promise.all([transact(() => {}), new Promise(r => setTimeout(r, 320))]);
+    if(guest() && new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')) throw Error('auth');
+    await refresh();
+    connected=!guest();
     render(true);
     await fadePage(document.getElementById('app'), true);
     await deliver();
-    if (new URLSearchParams(location.search).get('demo') === '1' && lang) simulateSheet();
-  } catch {
-    document.getElementById('app').innerHTML = `<h1>BarberDemo</h1><p>${t('storage')}</p><br>${btn(t('retry'), 'retry', true)}`;
+
+  } catch(e) {
+    document.getElementById('app').innerHTML = `<h1>Barber Studio</h1><p>${t(e.message==='auth'?'auth':'storage')}</p><br>${btn(t('retry'), 'retry', true)}`;
   }
 }
-// Pure regression tests: run BarberDemo.runTests() in the browser console.
-function runTests() {
-  let passed = 0;
-  const check = (ok, label) => {
-    if (!ok) throw Error(label);
-    passed++;
-  };
-  const date = new Date(2030, 0, 8, 8),
-    now = +date,
-    start = +new Date(2030, 0, 8, 12); // Tuesday: Alex and Leo work.
-  const request = {
-    serviceId: 0,
-    barberId: 'alex',
-    start,
-    userId: 'one',
-    name: 'Test Client',
-    phone: '+12025550123',
-    lang: 'en',
-    requestId: 'one'
-  };
-  const s = blank(),
-    b = insertBooking(s, request, now);
-  check(slotStatus(s.bookings, {
-    ...request,
-    userId: 'two'
-  }, now) === 'conflict', 'occupied');
-  check(slotStatus(s.bookings, {
-    ...request,
-    userId: 'two',
-    start: start - 30 * M
-  }, now) === 'conflict', 'overlap before');
-  check(slotStatus(s.bookings, {
-    ...request,
-    userId: 'two',
-    start: start + 30 * M
-  }, now) === 'conflict', 'overlap after');
-  check(slotStatus(s.bookings, {
-    ...request,
-    userId: 'two',
-    start: start + 60 * M
-  }, now) === 'free', 'adjacent');
-  check(slotStatus(s.bookings, {
-    ...request,
-    barberId: 'leo'
-  }, now) === 'clientConflict', 'same client, other barber');
-  check(insertBooking(s, request, now).id === b.id && s.bookings.length === 1, 'idempotency');
-  let rejected = false;
-  try {
-    insertBooking(s, {
-      ...request,
-      userId: 'two',
-      requestId: 'two'
-    }, now);
-  } catch {
-    rejected = true;
-  }
-  check(rejected && s.bookings.length === 1, 'final check');
-  check(slotStatus([], {
-    ...request,
-    start: now + 29 * M
-  }, now) === 'expired', '30-minute cutoff');
-  check(slotStatus([], {
-    ...request,
-    barberId: 'mark'
-  }, now) === 'expired', 'day off');
-  check(slotStatus([], {
-    ...request,
-    start: +new Date(2030, 0, 8, 19, 30)
-  }, now) === 'expired', 'full service before closing');
-  check(slotStatus([], {
-    ...request,
-    start: +new Date(2030, 0, 7, 12)
-  }, now) === 'expired', 'past day');
-  check(slotStatus([], {
-    ...request,
-    start: at(dayKey(addDays(date, 61)), 720)
-  }, now) === 'expired', 'horizon');
-  insertWait(s, {
-    ...request,
-    userId: 'two',
-    requestId: 'q1'
-  }, now);
-  insertWait(s, {
-    ...request,
-    userId: 'three',
-    requestId: 'q2'
-  }, now);
-  cancelBooking(s, b.id, 'one', now);
-  check(s.bookings.filter(b => b.status === 'active').length === 1 && s.bookings.at(-1).userId === 'two', 'FIFO atomic promotion');
-  check(s.outbox.length === 1 && s.outbox[0].lang === 'en' && s.waits[1].status === 'waiting', 'one notification, rest wait');
-  cancelBooking(s, s.bookings.at(-1).id, 'two', now);
-  check(s.bookings.at(-1).userId === 'three', 'next cancellation');
-  const late = blank();
-  const lateBooking = insertBooking(late, request, now);
-  insertWait(late, {
-    ...request,
-    userId: 'two'
-  }, now);
-  cancelBooking(late, lateBooking.id, 'one', start - 10 * M);
-  check(late.outbox.length === 0, 'no expired promotion');
-  const client = blank();
-  const cb = insertBooking(client, request, now);
-  insertWait(client, {
-    ...request,
-    userId: 'two'
-  }, now);
-  insertBooking(client, {
-    ...request,
-    barberId: 'leo',
-    userId: 'two',
-    requestId: 'other'
-  }, now);
-  cancelBooking(client, cb.id, 'one', now);
-  check(client.outbox.length === 0 && client.waits[0].status === 'waiting', 'promotion respects client overlap');
-  const long = blank();
-  const lb = insertBooking(long, {
-    ...request,
-    serviceId: 1
-  }, now);
-  insertBooking(long, {
-    ...request,
-    start: start + 60 * M,
-    userId: 'blocking',
-    requestId: 'blocking'
-  }, now);
-  insertWait(long, {
-    ...request,
-    serviceId: 2,
-    userId: 'two'
-  }, now);
-  cancelBooking(long, lb.id, 'one', now);
-  check(long.outbox.length === 0 && long.waits[0].status === 'waiting', 'long wait needs entire interval');
-  check(slotStatus([], request, start - 30 * M) === 'free', 'exact 30 minute boundary');
-  check(slotStatus([], request, start - 30 * M + 1) === 'expired', 'less than 30 minutes left');
-  check(slotStatus([], {
-    ...request,
-    start: start + M
-  }, now) === 'expired', 'off-grid time');
-  check(slotStatus([], {
-    ...request,
-    start: at(dayKey(date), 18 * 60 + 30),
-    serviceId: 2
-  }, now) === 'free', 'ends at 20:00');
-  check(slotStatus([], {
-    ...request,
-    start: at(dayKey(date), 9 * 60 + 30)
-  }, now) === 'expired', 'before opening');
-  const left = blank(),
-    original = insertBooking(left, request, now);
-  const w = insertWait(left, {
-    ...request,
-    userId: 'guest'
-  }, now);
-  w.status = 'left';
-  cancelBooking(left, original.id, 'one', now);
-  check(!left.outbox.length, 'left queue');
-  check(slotStatus([], request, start - 30 * M) === 'free', 'exactly 30 minutes');
-  check(slotStatus([], request, start - 30 * M + 1) === 'expired', 'one millisecond too late');
-  check(slotStatus([], {...request, start: start + 15 * M}, now) === 'expired', 'off grid');
-  check(slotStatus([], {...request, start: at(dayKey(addDays(date, 60)), 720)}, now) === 'free', 'last day included');
-  check(!takeNotifications(s, 'two', now).length, 'cancelled assignment suppressed');
-  check(!takeNotifications(structuredClone(s), 'three', start).length, 'past notification suppressed');
-  check(takeNotifications(s, 'three', now).length === 1, 'active assignment delivered');
-  check(!takeNotifications(s, 'three', now).length, 'no duplicate notification');
-  const demo = blank();
-  const fixture = insertBooking(demo, {...request, foreign: true}, now);
-  insertWait(demo, {...request, userId: 'visitor', lang: 'uk'}, now);
-  check(availability(demo.bookings, 0, 'any', dayKey(date), start, 'visitor', now).free.barberId === 'leo', 'any available barber');
-  cancelBooking(demo, fixture.id, 'visitor', now, true);
-  check(demo.outbox[0].text.includes(serviceName(0, 'uk')), 'localized simulated cancellation');
-  check(demo.bookings.filter(b => b.status === 'active').length === 1, 'one assignment only');
-  console.info('BarberDemo: ' + passed + ' tests passed');
-  return passed;
-}
-window.BarberDemo = {
-  runTests,
-  slotStatus,
-  getState: () => structuredClone(state),
-  getUserId: () => userId
-};
 document.addEventListener('DOMContentLoaded', init, {
   once: true
 });
