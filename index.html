@@ -1368,7 +1368,7 @@ async function action(value) {
     if (a === 'continue') {
       lang = initialLanguage;
       safeSet(KEY + '.lang', lang);
-      await go('home');
+      await openLaunchPage();
 
       return;
     }
@@ -1593,13 +1593,27 @@ window.addEventListener('pagehide', e => {
     tg.offEvent('contentSafeAreaChanged', safeArea);
   }
 });
+let launchPage = new URLSearchParams(location.search).get('page');
+async function openLaunchPage() {
+  const page = launchPage;
+  launchPage = null;
+  if (!guest()) {
+    if (page === 'book') return start();
+    if (page === 'mine' || (page === 'admin' && state.isAdmin)) return go(page);
+  }
+  return go('home');
+}
 async function init() {
   try {
     if(guest() && new URLSearchParams(location.hash.slice(1)).has('tgWebAppData')) throw Error('auth');
     await refresh();
     connected=!guest();
-    render(true);
-    await fadePage(document.getElementById('app'), true);
+    if (lang && !guest() && (['book','mine'].includes(launchPage) || (launchPage==='admin' && state.isAdmin))) {
+      await openLaunchPage();
+    } else {
+      render(true);
+      await fadePage(document.getElementById('app'), true);
+    }
     await deliver();
 
   } catch(e) {
