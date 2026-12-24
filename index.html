@@ -896,6 +896,11 @@ function api(op,payload={}){
     throw Error('auth');
   }
   if(!response.ok)throw Error(data.error||'storage');
+  if (Object.hasOwn(i18n,data.locale) && data.locale!==lang) {
+    initialLanguage=lang=data.locale;
+    safeSet(KEY+'.lang',lang);
+    if(current.page==='language')current.page='home';
+  }
   userId=data.userId;
   serverTime=data.now||Date.now();
   syncAt=performance.now();
@@ -1368,6 +1373,7 @@ async function action(value) {
     if (a === 'continue') {
       lang = initialLanguage;
       safeSet(KEY + '.lang', lang);
+      if(!guest())await api('lang',{lang});
       await openLaunchPage();
 
       return;
