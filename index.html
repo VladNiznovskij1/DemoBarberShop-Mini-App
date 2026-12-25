@@ -972,8 +972,8 @@ const dock = html => `<div class="dock">${html}</div>`;
 function summary(c) {
   return `<div class="card summary"><p><strong>${esc(serviceName(c.serviceId))}</strong></p><p>${esc(barberName(c.barberId))}</p><p>${esc(dateText(dayKey(new Date(c.start))))}</p><p>${esc(clock(c.start))}–${esc(clock(normalize(c).end))} · ${SERVICES[c.serviceId].minutes} ${t('min')}</p><div class="total"><strong>${t('total')}</strong><strong class="accent">${money(c.serviceId)}</strong></div></div>`;
 }
-function contact() {
-  return `<label for="client-name">${t('name')}</label><input id="client-name" name="name" autocomplete="name" minlength="2" maxlength="60" placeholder="${esc(t('nameHint'))}" value="${esc(draft.name || '')}" required><label for="client-phone">${t('phone')}</label><input id="client-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="${esc(t('phoneHint'))}" value="${esc(draft.phone || '')}" required><p class="error" id="form-error" role="alert"></p>`;
+function contact(prefix = '') {
+  return `<label for="${prefix}client-name">${t('name')}</label><input id="${prefix}client-name" name="name" autocomplete="name" minlength="2" maxlength="60" placeholder="${esc(t('nameHint'))}" value="${esc(draft.name || '')}" required><label for="${prefix}client-phone">${t('phone')}</label><input id="${prefix}client-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="${esc(t('phoneHint'))}" value="${esc(draft.phone || '')}" required><p class="error" id="${prefix}form-error" role="alert"></p>`;
 }
 function hero() {
   return `<div class="hero"><img alt="" src="${document.getElementById('cover').content.querySelector('img').src}"></div>`;
@@ -1020,9 +1020,9 @@ function timeGrid() {
     const start = at(draft.date, minute),
       a = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, start, userId, now),
       selected = draft.start === start,
-      canWait = !a.free && a.busy.length > 0;
+      canWait = a.busy.length > 0;
     const pending = canWait && a.busy.every(o => state.waits.some(w => w.userId === userId && w.status === "waiting" && w.barberId === o.barberId && w.start === start));
-    html += `<div class="slot"><button type="button" data-action="time:${start}" aria-pressed="${selected}" class="${selected ? 'chosen' : ''}" ${a.free ? '' : 'disabled'}>${clock(start)}<small>${t(a.free ? 'free' : canWait ? 'busy' : 'unavailable')}</small></button>${canWait ? `<button type="button" class="wait-btn" ${pending ? "disabled" : ""} data-action="wait:${start}" aria-label="${esc(t(pending ? 'inLine' : 'waitAction') + ' · ' + clock(start))}">${icon('bell')}${t(pending ? 'inLine' : 'wait')}</button>` : ''}</div>`;
+    html += `<div class="slot"><button type="button" data-action="${a.free ? 'time' : 'wait'}:${start}" aria-pressed="${selected}" class="${selected ? 'chosen' : ''}" ${a.free || (canWait && !pending) ? '' : 'disabled'}>${clock(start)}<small>${t(a.free ? 'free' : canWait ? 'busy' : 'unavailable')}</small></button>${canWait ? `<button type="button" class="wait-btn" ${pending ? "disabled" : ""} data-action="wait:${start}" aria-label="${esc(t(pending ? 'inLine' : 'waitAction') + ' · ' + clock(start))}">${icon('bell')}${t(pending ? 'inLine' : 'wait')}</button>` : ''}</div>`;
   }
   return `<p class="muted">${esc(dateText(draft.date))}</p><div class="slots">${html}</div>`;
 }
@@ -1282,19 +1282,24 @@ function waitSheet(start, barberId) {
     });
     return;
   }
-  const b = barberId || a.busy[0]?.barberId;
+  const b = barberId ? a.busy.find(o => o.barberId === barberId)?.barberId : a.busy[0]?.barberId;
   if (!b) {
-    toast(t('expired'));
+    closeSheet();
+    refreshView();
+    const option = a.options.find(o => o.barberId === barberId);
+    toast(t((!barberId && a.free) || option?.status === 'free' ? 'queueReason' :
+      option?.status === 'conflict' || a.busy.length ? 'duplicateWait' : 'expired'));
     return;
   }
   const request = {
     ...draft,
+    requestId: uniqueId(),
     start,
     barberId: b,
     userId,
     lang: lang || 'ru'
   };
-  sheet(t('waitAction'), `<p class="note">${t('waitHint')}</p><form id="wait-form" novalidate>${summary(request)}${contact()}<button type="submit" name="submitAction" class="btn primary">${icon('bell')}${t('join')}</button></form>`, {
+  sheet(t('waitAction'), `<p class="note">${t('waitHint')}</p><form id="wait-form" novalidate>${summary(request)}${contact("wait-")}<button type="submit" name="submitAction" class="btn primary">${icon('bell')}${t('join')}</button></form>`, {
     type: 'wait',
     request
   });
@@ -1340,6 +1345,17 @@ async function submit(form, waiting) {
     error.textContent = t(i18n[lang || 'ru'][e.message] ? e.message : 'storage');
     button.disabled = false;
     button.innerHTML = icon(waiting ? 'bell' : 'check') + t(waiting ? 'join' : 'book');
+    if (!waiting && e.message === 'conflict') {
+      const page = current;
+      try {
+        await refresh();
+        if (page !== current || transitioning || busy || modalSpec) return;
+        refreshView();
+        waitSheet(draft.start, draft.barberId);
+      } catch { toast(t('storage')); }
+    } else if (waiting && ['duplicateWait','queueReason'].includes(e.message)) {
+      await tick();
+    }
   }
 }
 async function action(value) {
@@ -1421,6 +1437,7 @@ async function action(value) {
       const av = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, Number(b), userId, salonNow());
       if (!av.free) {
         render();
+        if (av.busy.length) return waitSheet(Number(b));
         return toast(t('expired'));
       }
       draft.start = Number(b);
@@ -1430,8 +1447,10 @@ async function action(value) {
       await refresh();
       const av = availability(state.bookings, draft.serviceId, draft.barberId, draft.date, draft.start, userId, salonNow());
       if (!av.free) {
+        const start = draft.start;
         draft.start = null;
         render();
+        if (av.busy.length) return waitSheet(start);
         return toast(t('expired'));
       }
       draft.barberPreference = draft.barberId;
@@ -1439,7 +1458,9 @@ async function action(value) {
       return await go('booking', 4);
     }
     if (a === 'wait' || a === 'waitbarber') {
+      const page = current, sheetBefore = modalSpec;
       await refresh();
+      if (current !== page || modalSpec !== sheetBefore || transitioning || busy) return;
       return waitSheet(Number(b), c);
     }
     if (a === 'rules') return sheet(t('rules'), `<div class="card summary">${t('rulesText')}</div>`, {
@@ -1540,17 +1561,22 @@ function setupTelegram() {
 }
 document.querySelector('script[src]').addEventListener('load', setupTelegram);
 setupTelegram();
+let syncing = false;
 async function tick() {
-  if (busy || transitioning || !connected) return;
+  if (busy || transitioning || !connected || syncing) return;
+  syncing = true;
   try {
     await refresh();
     refreshView();
     await deliver();
   } catch {
     toast(t('storage'));
-  }
+  } finally { syncing = false; }
 }
-const interval = setInterval(tick, 60000);
+const interval = setInterval(() => {
+  const live = ['booking', 'mine', 'admin', 'inbox'].includes(current.page) || state.waits.length;
+  if (!document.hidden && (live || performance.now() - updated >= 55000)) tick();
+}, 10000);
 function refreshView() {
   if (busy || transitioning) return;
   if (modalSpec?.type === 'wait') {
@@ -1574,6 +1600,12 @@ function refreshView() {
       userId
     }, salonNow());
     const button = document.querySelector('button[form=booking-form]');
+    const dock = button?.parentElement;
+    dock?.querySelector('[data-action^="waitbarber:"]')?.remove();
+    if (button) button.style.display = status === 'conflict' ? 'none' : '';
+    if (button && status === 'conflict') {
+      dock.insertAdjacentHTML('beforeend', btn(t('join'), 'waitbarber:' + draft.start + ':' + draft.barberId, true, false, 'bell'));
+    }
     if (button && status !== 'free') {
       button.disabled = true;
       document.getElementById('form-error').textContent = t(status);
